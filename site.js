@@ -100,6 +100,7 @@ function renderProject(p) {
   $("#project").innerHTML = `
     <p class="m cat"><i class="cd" style="background:${pc(p)}"></i>${esc(p.category)} — ${esc(p.year)}</p>
     <h1 class="big">${esc(p.title)}</h1>
+    <canvas class="band" data-v="2" aria-hidden="true"></canvas>
     <div class="meta">
       <div><p class="m">Year</p><p>${esc(p.year)}</p></div>
       <div><p class="m">Frames</p><p>${p.images.length}</p></div>
@@ -313,26 +314,129 @@ const carousel = { active: true };
   setTimeout(() => carousel.kick && carousel.kick(), reduced ? 0 : 400);
 }
 
-/* ---------- Home dots: still until the pointer pushes through them, then they spring back ---------- */
+/* ---------- Home field: a tufted rug of colour blocks and fuzzy sewn-on dots, pushed by the pointer ---------- */
 {
   const cv = $("#dots"), ctx = cv.getContext("2d");
-  const COLORS = ["#f20000", "#f6cf1f", "#1336c2"], WGT = [1, 1, 1];
-  const R = 5.5;                // dot radius: 11px dots
-  const PUSH = 130;             // how far the pointer reaches
-  let W = 0, H = 0, dpr = 1, dots = [], mx = -9999, my = -9999, vx = 0, vy = 0, lastMove = 0, awake = true;
-  // the same colour pattern every visit
-  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const PUSH = 120;
+  const C = { yel: "#e4dc80", pink: "#c8578b", mint: "#a8d4bf", sky: "#a7c3c8", khaki: "#c8bc72", aub: "#2d1520", red: "#9d1f26", slate: "#4a4463" };
+  // the rug: blocks (fractions of the screen), each with its own dot size and colour rows
+  const RUG = [
+    { x: 0, y: 0, w: 1, h: .085, bg: "khaki", s: 15, rows: ["sky"] },
+    { x: 0, y: .085, w: .62, h: .215, bg: "khaki", s: 22, rows: ["sky", "mint"] },
+    { x: .62, y: .085, w: .38, h: .215, bg: "aub", s: 30, rows: ["yel"] },
+    { x: 0, y: .3, w: .7, h: .34, bg: "aub", s: 32, rows: ["yel", "pink", "pink"] },
+    { x: .7, y: .3, w: .3, h: .34, bg: "khaki", s: 30, rows: ["pink"] },
+    { x: 0, y: .64, w: .46, h: .36, bg: "red", s: 24, rows: ["mint", "pink", "yel"] },
+    { x: .46, y: .64, w: .54, h: .36, bg: "slate", s: 24, rows: ["mint", "pink", "mint", "yel"] }
+  ];
+  // real dots cut from the rug photo: [colour, b(ig)/s(mall), x, y, size] in img/rug-dots.png
+  const CUTS = [["mint","s",0,0,80],["mint","s",80,0,80],["mint","s",160,0,80],["mint","s",240,0,80],["mint","s",320,0,80],["mint","s",400,0,80],["mint","s",480,0,80],["mint","s",560,0,80],["mint","s",640,0,80],["mint","s",720,0,80],["mint","s",800,0,80],["mint","s",880,0,80],["mint","s",960,0,80],["mint","s",1040,0,80],["mint","s",1120,0,80],["mint","s",1200,0,80],["mint","b",1280,0,128],["mint","b",1408,0,128],["mint","b",0,128,128],["mint","b",128,128,128],["mint","b",256,128,128],["mint","b",384,128,128],["mint","b",512,128,128],["mint","b",640,128,128],["mint","b",768,128,128],["mint","b",896,128,128],["mint","b",1024,128,128],["mint","b",1152,128,128],["mint","b",1280,128,128],["mint","b",1408,128,128],["mint","b",0,256,128],["mint","b",128,256,128],["pink","s",256,256,80],["pink","s",336,256,80],["pink","s",416,256,80],["pink","s",496,256,80],["pink","s",576,256,80],["pink","s",656,256,80],["pink","s",736,256,80],["pink","s",816,256,80],["pink","s",896,256,80],["pink","s",976,256,80],["pink","s",1056,256,80],["pink","s",1136,256,80],["pink","s",1216,256,80],["pink","s",1296,256,80],["pink","s",1376,256,80],["pink","s",1456,256,80],["pink","b",0,384,128],["pink","b",128,384,128],["pink","b",256,384,128],["pink","b",384,384,128],["pink","b",512,384,128],["pink","b",640,384,128],["pink","b",768,384,128],["pink","b",896,384,128],["pink","b",1024,384,128],["pink","b",1152,384,128],["pink","b",1280,384,128],["pink","b",1408,384,128],["pink","b",0,512,128],["pink","b",128,512,128],["pink","b",256,512,128],["pink","b",384,512,128],["yel","b",512,512,128],["yel","b",640,512,128],["yel","b",768,512,128],["yel","b",896,512,128],["yel","b",1024,512,128],["yel","b",1152,512,128],["yel","b",1280,512,128],["yel","b",1408,512,128],["yel","b",0,640,128],["yel","b",128,640,128],["yel","b",256,640,128],["yel","b",384,640,128],["yel","b",512,640,128],["yel","b",640,640,128],["yel","b",768,640,128],["yel","b",896,640,128]];
+  const atlas = new Image(); let atlasOK = false;
+  atlas.onload = () => { atlasOK = true; awake = true; }; atlas.src = "img/rug-dots.webp";
+  const cutsFor = (col, big) => { const c = col === "sky" ? "mint" : col; const l = CUTS.filter(q => q[0] === c && q[1] === (big ? "b" : "s")); return l.length ? l : CUTS.filter(q => q[0] === c); };
+  let W = 0, H = 0, dpr = 1, dots = [], rug = null, mx = -9999, my = -9999, vx = 0, vy = 0, lastMove = 0, awake = true;
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const mix = (c, k) => `rgb(${c.map(v => Math.max(0, Math.min(255, v + k)) | 0).join(",")})`;
+  // velvet pile: speckle noise plus horizontal grain, clipped to whatever path is current
+  function pile(g, x, y, w, h, base, amt) {
+    const c = rgb(base);
+    for (let i = 0; i < w * h / 9; i++) { g.fillStyle = mix(c, (rnd() - .5) * amt * 2); g.fillRect(x + rnd() * w, y + rnd() * h, 1.2, 1.2); }
+    for (let i = 0; i < h * 1.6; i++) { g.fillStyle = mix(c, (rnd() - .5) * amt * 1.6); g.globalAlpha = .4; g.fillRect(x + rnd() * w * .6, y + rnd() * h, w * (.3 + rnd() * .7), .8); }
+    g.globalAlpha = 1;
+  }
+  // one fuzzy dot: wobbly edge, fibres sticking out, velvet sheen
+  const sprites = {};
+  function sprite(col, r) {
+    const key = col + r, list = sprites[key] || (sprites[key] = []);
+    if (list.length >= 5) return list[Math.floor(rnd() * 5)];
+    const pad = Math.ceil(r * .2), S = (r + pad) * 2, cnv = document.createElement("canvas");
+    cnv.width = cnv.height = Math.ceil(S * dpr); const g = cnv.getContext("2d"); g.scale(dpr, dpr);
+    const cx = S / 2, c = rgb(C[col]);
+    g.beginPath(); for (let a = 0; a <= 6.3; a += .25) { const rr = r * (.93 + rnd() * .09); g.lineTo(cx + Math.cos(a) * rr, cx + Math.sin(a) * rr); } g.closePath();
+    g.save(); g.clip(); g.fillStyle = C[col]; g.fillRect(0, 0, S, S); pile(g, 0, 0, S, S, C[col], 34); pile(g, 0, 0, S, S, C[col], 20);
+    const sh = g.createRadialGradient(cx - r * .35, cx - r * .35, 1, cx, cx, r * 1.1);
+    sh.addColorStop(0, "rgba(255,255,255,.22)"); sh.addColorStop(.6, "rgba(255,255,255,0)"); sh.addColorStop(1, "rgba(0,0,0,.25)");
+    g.fillStyle = sh; g.fillRect(0, 0, S, S); g.restore();
+    for (let i = 0; i < r * 14; i++) {                      // short soft fibres around the rim
+      const a = rnd() * 6.283, r0 = r * (.86 + rnd() * .1), r1 = r * (.98 + rnd() * .09), b = a + (rnd() - .5) * .5;
+      g.strokeStyle = mix(c, (rnd() - .6) * 40); g.globalAlpha = .3 + rnd() * .25; g.lineWidth = .5 + rnd() * .4;
+      g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cx + Math.sin(a) * r0); g.lineTo(cx + Math.cos(b) * r1, cx + Math.sin(b) * r1); g.stroke();
+    }
+    g.globalAlpha = 1;
+    const out = { c: cnv, S }; list.push(out); return out;
+  }
   function layout() {
     const r = cv.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(devicePixelRatio || 1, 2);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    const land = W >= H, cols = land ? 30 : 20, rows = land ? 20 : 30;
-    const gx = W / cols, gy = H / rows; seed = 7; dots = [];
-    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-      const hx = gx * (i + .5), hy = gy * (j + .5);
-      dots.push({ hx, hy, x: hx, y: hy, vx: 0, vy: 0, c: COLORS[Math.floor(rnd() * 3)] });
+    seed = 11; dots = []; for (const k in sprites) delete sprites[k];
+    const k = W < 810 ? .72 : Math.max(.85, Math.min(1.25, W / 1280));
+    const nb = carousel.nameBox;
+    // paint the rug backing once
+    rug = document.createElement("canvas"); rug.width = cv.width; rug.height = cv.height;
+    const g = rug.getContext("2d"); g.scale(dpr, dpr);
+    g.fillStyle = C.aub; g.fillRect(0, 0, W, H);
+    // stretch the khaki block so the whole name sits on it
+    const blocks = RUG.map(b => ({ ...b }));
+    if (nb) {
+      const right = Math.min(.92, Math.max(.62, (nb.x + nb.w + 26) / W)), low = Math.min(.5, Math.max(.3, (nb.y + nb.h + 20) / H));
+      blocks[1].w = right; blocks[1].h = low - blocks[1].y;
+      blocks[2].x = right; blocks[2].w = 1 - right; blocks[2].h = low - blocks[2].y;
+      blocks[3].y = blocks[4].y = low; blocks[3].h = blocks[4].h = .64 - low;
+    }
+    for (const b of blocks) {
+      const x = Math.round(b.x * W), y = Math.round(b.y * H), w = Math.round((b.x + b.w) * W) - x, h = Math.round((b.y + b.h) * H) - y; // shared edges, no hairline gaps
+      g.fillStyle = C[b.bg]; g.fillRect(x, y, w, h); pile(g, x, y, w, h, C[b.bg], 18);
+      // a soft fuzzy seam where blocks meet
+      g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(x, y, w, 1.2); g.fillRect(x, y, 1.2, h);
+      const s = b.s * k, rr = s * .43, cols = Math.max(1, Math.floor((w - s * .3) / s)), rows = Math.max(1, Math.floor((h - s * .3) / s));
+      const ox = x + (w - cols * s) / 2 + s / 2, oy = y + (h - rows * s) / 2 + s / 2;
+      for (let j = 0; j < rows; j++) {
+        // like the rug's lower half, small-dot blocks change colour row by row; big-dot blocks in bands of three
+        const col = b.rows[Math.floor(j / (b.s < 26 ? 1 : 3)) % b.rows.length];
+        for (let i = 0; i < cols; i++) {
+          const hx = ox + i * s + (rnd() - .5) * s * .12, hy = oy + j * s + (rnd() - .5) * s * .12; // a little off-grid, like hand tufting
+          if (nb && hx + rr > nb.x - 12 && hx - rr < nb.x + nb.w + 12 && hy + rr > nb.y - 10 && hy - rr < nb.y + nb.h + 10) continue; // keep the name clear
+          const cl = cutsFor(col, b.s >= 26), cut = cl[Math.floor(rnd() * cl.length)];
+          dots.push({ hx, hy, x: hx, y: hy, vx: 0, vy: 0, sp: sprite(col, rr), cut, sz: rr * 2 * 1.35 * (.9 + rnd() * .22), rot: (rnd() - .5) * .9, fl: rnd() < .5 ? -1 : 1 });
+        }
+      }
     }
     awake = true;
   }
+  // rug bands on the other pages: a strip of blocks with the real velvet dots, drawn once
+  const BANDS = [
+    [{ w: .42, bg: "aub", rows: ["yel"] }, { w: .22, bg: "red", rows: ["mint"] }, { w: .36, bg: "slate", rows: ["pink"] }],
+    [{ w: .3, bg: "red", rows: ["pink"] }, { w: .45, bg: "aub", rows: ["yel"] }, { w: .25, bg: "slate", rows: ["mint"] }],
+    [{ w: .55, bg: "slate", rows: ["mint"] }, { w: .45, bg: "aub", rows: ["pink"] }],
+    [{ w: .35, bg: "red", rows: ["yel"] }, { w: .4, bg: "slate", rows: ["pink"] }, { w: .25, bg: "khaki", rows: ["mint"] }]
+  ];
+  function drawBand(c) {
+    const bw = c.clientWidth, bh = c.clientHeight; if (!bw || !bh) return;
+    const key = bw + "x" + bh + (atlasOK ? "a" : ""); if (c.dataset.k === key) return; c.dataset.k = key;
+    const pr = Math.min(devicePixelRatio || 1, 2); c.width = Math.round(bw * pr); c.height = Math.round(bh * pr);
+    const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.scale(pr, pr); seed = 23 + (+c.dataset.v || 0) * 7;
+    const s = bw < 810 ? 22 : 28, rr = s * .43; let x0 = 0;
+    for (const b of BANDS[(+c.dataset.v || 0) % BANDS.length]) {
+      const x = Math.round(x0 * bw), w = Math.round((x0 + b.w) * bw) - x; x0 += b.w;
+      g.fillStyle = C[b.bg]; g.fillRect(x, 0, w, bh); pile(g, x, 0, w, bh, C[b.bg], 18);
+      g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(x, 0, 1.2, bh);
+      const cols = Math.max(1, Math.floor((w - s * .3) / s)), rows = Math.max(1, Math.floor((bh - s * .3) / s));
+      const ox = x + (w - cols * s) / 2 + s / 2, oy = (bh - rows * s) / 2 + s / 2;
+      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+        const col = b.rows[j % b.rows.length], hx = ox + i * s + (rnd() - .5) * s * .12, hy = oy + j * s + (rnd() - .5) * s * .12;
+        const sz = rr * 2 * 1.35 * (.9 + rnd() * .22), rot = (rnd() - .5) * .9, fl = rnd() < .5 ? -1 : 1;
+        if (atlasOK) { const cl = cutsFor(col, true), q = cl[Math.floor(rnd() * cl.length)];
+          g.save(); g.translate(hx, hy); g.rotate(rot); g.scale(fl, 1); g.drawImage(atlas, q[2], q[3], q[4], q[4], -sz / 2, -sz / 2, sz, sz); g.restore(); }
+        else { const sp = sprite(col, rr); g.drawImage(sp.c, hx - sp.S / 2, hy - sp.S / 2, sp.S, sp.S); }
+      }
+    }
+  }
+  window.drawBands = () => document.querySelectorAll("canvas.band").forEach(drawBand);
+  atlas.addEventListener("load", () => drawBands());
+  addEventListener("hashchange", () => requestAnimationFrame(() => requestAnimationFrame(drawBands)));
+  new ResizeObserver(() => drawBands()).observe(document.body);
+  const prevName = carousel.onName; carousel.onName = () => { prevName && prevName(); layout(); };
   new ResizeObserver(layout).observe(cv); layout();
   carousel.wakeDots = () => { awake = true; };
   addEventListener("pointermove", e => {
@@ -351,32 +455,27 @@ const carousel = { active: true };
     if (!carousel.active || !awake) return;
     if (now - lastMove > 120) { vx *= .8; vy *= .8; }
     let moving = false;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
-    const byColor = { [COLORS[0]]: [], [COLORS[1]]: [], [COLORS[2]]: [] };
+    ctx.imageSmoothingQuality = "high"; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(rug, 0, 0);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     for (const d of dots) {
       let ax = -38 * (d.x - d.hx) - 7.4 * d.vx, ay = -38 * (d.y - d.hy) - 7.4 * d.vy; // spring home + damping
       if (!reduced) {
         const dx = d.x - mx, dy = d.y - my, dist = Math.hypot(dx, dy);
         if (dist < PUSH && dist > .01) {
           const f = (1 - dist / PUSH) ** 2;
-          ax += dx / dist * f * 9000 + vx * f * 9; ay += dy / dist * f * 9000 + vy * f * 9; // shove out + drag along
+          ax += dx / dist * f * 9000 + vx * f * 9; ay += dy / dist * f * 9000 + vy * f * 9;
         }
       }
       d.vx += ax * dt; d.vy += ay * dt; d.x += d.vx * dt; d.y += d.vy * dt;
       if (Math.abs(d.x - d.hx) + Math.abs(d.y - d.hy) > .15 || Math.abs(d.vx) + Math.abs(d.vy) > 1) moving = true;
       else { d.x = d.hx; d.y = d.hy; d.vx = d.vy = 0; }
-      byColor[d.c].push(d);
+      if (atlasOK) {
+        const q = d.cut, h = d.sz / 2;
+        ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.scale(d.fl, 1);
+        ctx.drawImage(atlas, q[2], q[3], q[4], q[4], -h, -h, d.sz, d.sz); ctx.restore();
+      } else ctx.drawImage(d.sp.c, d.x - d.sp.S / 2, d.y - d.sp.S / 2, d.sp.S, d.sp.S);
     }
-    // hovering a project lets its colour take over the field
-    let fading = false;
-    COLORS.forEach((c, i) => {
-      const t = 1; // dots keep their colours; only the pointer moves them
-      WGT[i] += (t - WGT[i]) * Math.min(1, dt * 7); if (Math.abs(t - WGT[i]) > .01) fading = true; else WGT[i] = t;
-      ctx.globalAlpha = WGT[i]; ctx.fillStyle = c; ctx.beginPath(); for (const d of byColor[c]) { ctx.moveTo(d.x + R, d.y); ctx.arc(d.x, d.y, R, 0, 6.2832); } ctx.fill();
-    });
-    ctx.globalAlpha = 1;
-    // sleep when everything is back home and the pointer is still
-    if (!moving && !fading && now - lastMove > 300) awake = false;
+    if (!moving && now - lastMove > 300) awake = false;
   }
   requestAnimationFrame(step);
 }
