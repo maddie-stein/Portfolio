@@ -317,7 +317,7 @@ const carousel = { active: true };
 {
   const cv = $("#dots"), ctx = cv.getContext("2d");
   const COLORS = ["#f20000", "#f6cf1f", "#1336c2"], WGT = [1, 1, 1];
-  const R = 4;                  // dot radius: 8px dots
+  const R = 4.5;                // dot radius: 9px dots
   const PUSH = 130;             // how far the pointer reaches
   let W = 0, H = 0, dpr = 1, dots = [], mx = -9999, my = -9999, vx = 0, vy = 0, lastMove = 0, awake = true;
   // the same colour pattern every visit
