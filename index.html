@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#c8bc72;--ink:#0a0a0a;--mute:#5f5828;--line:#a99d55;--pill:#d6cc8a;--ease:cubic-bezier(.22,1,.36,1)}
+:root{color-scheme:light;--bg:#ece0c6;--ink:#0a0a0a;--mute:#7a6a52;--line:#cdbf9f;--pill:#e0d2b2;--ease:cubic-bezier(.22,1,.36,1)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg) url(img/pile.png);background-attachment:fixed;color:var(--ink)}
 body{font:500 13px/1.35 Geist,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.01em;overflow-x:clip;-webkit-font-smoothing:antialiased}
@@ -39,12 +39,34 @@ html.cc #tip{display:none}
 </style>
 </head>
 <body>
+<div id="load" aria-hidden="true"><div><div class="ldr"></div><p><span>Maddie Stein</span><span class="pc">0%</span></p></div></div>
+<script>
+(() => {
+  // ten real dots from the rug photo, sewn in left to right while the page loads
+  const L = document.getElementById("load"), row = L.querySelector(".ldr"), pc = L.querySelector(".pc");
+  const CUTS = [[1280, 384], [256, 128], [512, 640], [256, 384], [1280, 0], [640, 512], [384, 512], [1024, 128], [768, 512], [640, 384]], d = innerWidth < 600 ? 26 : 50, k = d / 128 * 1.35, t0 = performance.now();
+  CUTS.forEach(([x, y]) => { const i = document.createElement("i");
+    i.style.cssText = `--d:${d}px;--r:${(Math.random() - .5) * 50}deg;background-size:${1536 * k}px auto;background-position:${-x * k - (128 * k - d) / 2}px ${-y * k - (128 * k - d) / 2}px`;
+    row.appendChild(i); });
+  const dots = [...row.children]; let shown = 0, loaded = document.readyState === "complete";
+  addEventListener("load", () => loaded = true);
+  function tick(now) {
+    const t = now - t0, target = Math.min(loaded ? 10 : 8, Math.floor(t / 110));   // the last two wait for the page
+    while (shown < target) dots[shown++].classList.add("in");
+    pc.textContent = Math.round(shown / 10 * 100) + "%";
+    if (shown === 10 || t > 6000) { dots.forEach(e => e.classList.add("in")); pc.textContent = "100%";
+      setTimeout(() => { L.classList.add("out"); setTimeout(() => L.remove(), 900); }, 380); return; }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
 
 <style>
-header{position:fixed;inset:0 0 auto;z-index:20;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:14px 12px;background:var(--bg) url(img/pile.png);background-attachment:fixed;box-shadow:0 1px 0 rgba(0,0,0,.18)}
+header{position:fixed;inset:0 0 auto;z-index:20;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:3px 12px;line-height:1.2;background:var(--bg) url(img/pile.png);background-attachment:fixed;box-shadow:0 1px 0 rgba(0,0,0,.18)}
 header .st{text-align:center}
 header nav{justify-self:end;display:flex;gap:14px}
-header nav a{color:var(--mute);transition:color .3s var(--ease);padding:6px 0}
+header nav a{color:var(--mute);transition:color .3s var(--ease);padding:1px 0}
 header nav a:hover,header nav a[aria-current]{color:var(--ink)}
 @media(max-width:809px){header{grid-template-columns:1fr auto}header .role,header .st{display:none}}
 </style>
@@ -194,24 +216,24 @@ main>section.on{display:block}
 </main>
 
 <style>
-footer{background:#2d1520 url(img/pile-aub.png);color:#efe6c8;padding:0 12px 22px;overflow:hidden}
+footer{background:#1c1814 url(img/pile-aub.png);color:#ece0c6;padding:0 12px 22px;overflow:hidden}
 footer .band{margin:0 -12px 18px}
 footer .cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 footer .cols p{margin:0}
-footer .dm{color:#a98f99}
+footer .dm{color:#9a8d78}
 footer .cols>div:last-child{text-align:right}
 footer .mail{display:block;margin-top:120px;font-size:80px;line-height:1;letter-spacing:-.045em;white-space:nowrap;font-weight:500}
 @media(max-width:809px){footer .cols{grid-template-columns:1fr 1fr;row-gap:28px}footer .cols>div:last-child{text-align:left}footer .mail{margin-top:70px}}
 .home footer{display:none}
 .home #intro{border-radius:3px}
 #bigmail span{display:inline-block}
-footer .mail{color:#e4dc80}
+footer .mail{color:#ece23a}
 .band{display:block;width:100%;height:96px}
 .page .band{margin:28px 0 0;width:calc(100% + 24px);margin-left:-12px}
 .page .meta{margin-top:56px}
 #about .cols{margin-top:64px}
 #index .bar{margin-top:36px}
-.card .im,.gal .fi,.next .im{background:#d6cc8a}
+.card .im,.gal .fi,.next .im{background:#e0d2b2}
 #bigmail.wave span{animation:wv .7s var(--ease) calc(var(--i) * 24ms)}
 @keyframes wv{30%{transform:translateY(-.13em);color:var(--c)}100%{transform:none}}
 </style>
@@ -228,7 +250,19 @@ footer .mail{color:#e4dc80}
 <div id="tip"></div>
 <div id="cur" aria-hidden="true"><span>View</span></div>
 
-<script src="projects.js?v=202612131150"></script>
-<script src="site.js?v=202612131150"></script>
+
+<style>
+/* ---------- Loading screen: velvet dots sewn in one by one, then the cloth lifts away ---------- */
+#load{position:fixed;inset:0;z-index:100;background:#ece0c6 url(img/pile.png);display:grid;place-items:center;transition:clip-path .75s cubic-bezier(.7,0,.2,1);clip-path:inset(0 0 0 0)}
+#load.out{clip-path:inset(0 0 100% 0)}
+#load .ldr{display:flex;gap:12px}
+#load i{display:block;width:var(--d);height:var(--d);background:url(img/rug-dots.webp) no-repeat;transform:scale(0) rotate(var(--r));transition:transform .45s cubic-bezier(.3,1.6,.5,1)}
+#load i.in{transform:scale(1) rotate(var(--r))}
+#load.out i{transform:translateY(-30px) scale(.9) rotate(var(--r));transition:transform .6s cubic-bezier(.7,0,.2,1)}
+#load p{margin:20px 0 0;font:500 12px/1 Geist,system-ui,sans-serif;letter-spacing:.02em;color:#7a6a52;display:flex;justify-content:space-between}
+@media(prefers-reduced-motion:reduce){#load,#load i,#load.out i{transition:opacity .3s}#load.out{clip-path:none;opacity:0}#load i{transform:rotate(var(--r))}}
+</style>
+<script src="projects.js?v=202612140045"></script>
+<script src="site.js?v=202612140045"></script>
 </body>
 </html>

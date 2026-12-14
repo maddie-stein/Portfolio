@@ -318,15 +318,16 @@ const carousel = { active: true };
 {
   const cv = $("#dots"), ctx = cv.getContext("2d");
   const PUSH = 120;
-  const C = { yel: "#e4dc80", pink: "#c8578b", mint: "#a8d4bf", sky: "#a7c3c8", khaki: "#c8bc72", aub: "#2d1520", red: "#9d1f26", slate: "#4a4463" };
+  // colours sampled from Maddie's own work: poster yellow/red/water blue, sketch-paper cream, ink black, vase brown
+  const C = { yel: "#ece23a", pink: "#e3262a", mint: "#13a3cc", sky: "#13a3cc", khaki: "#ece0c6", aub: "#1c1814", red: "#c8231f", slate: "#4a2a20" };
   // the rug: blocks (fractions of the screen), each with its own dot size and colour rows
   const RUG = [
-    { x: 0, y: 0, w: 1, h: .085, bg: "khaki", s: 15, rows: ["sky"] },
+    { x: 0, y: 0, w: 1, h: .085, bg: "khaki", s: 11, rows: ["sky"] },
     { x: 0, y: .085, w: .62, h: .215, bg: "khaki", s: 22, rows: ["sky", "mint"] },
     { x: .62, y: .085, w: .38, h: .215, bg: "aub", s: 30, rows: ["yel"] },
     { x: 0, y: .3, w: .7, h: .34, bg: "aub", s: 32, rows: ["yel", "pink", "pink"] },
     { x: .7, y: .3, w: .3, h: .34, bg: "khaki", s: 30, rows: ["pink"] },
-    { x: 0, y: .64, w: .46, h: .36, bg: "red", s: 24, rows: ["mint", "pink", "yel"] },
+    { x: 0, y: .64, w: .46, h: .36, bg: "red", s: 24, rows: ["mint", "yel"] },
     { x: .46, y: .64, w: .54, h: .36, bg: "slate", s: 24, rows: ["mint", "pink", "mint", "yel"] }
   ];
   // real dots cut from the rug photo: [colour, b(ig)/s(mall), x, y, size] in img/rug-dots.png
@@ -378,6 +379,9 @@ const carousel = { active: true };
     g.fillStyle = C.aub; g.fillRect(0, 0, W, H);
     // stretch the khaki block so the whole name sits on it
     const blocks = RUG.map(b => ({ ...b }));
+    // the top strip only peeks out one thin row below the header
+    const hh = ($("header") || {}).offsetHeight || 30, top = Math.min(.12, (hh + 12) / H);
+    blocks[0].h = top; blocks[1].y = blocks[2].y = top; blocks[1].h = blocks[2].h = .3 - top;
     if (nb) {
       const right = Math.min(.92, Math.max(.62, (nb.x + nb.w + 26) / W)), low = Math.min(.5, Math.max(.3, (nb.y + nb.h + 20) / H));
       blocks[1].w = right; blocks[1].h = low - blocks[1].y;
@@ -407,7 +411,7 @@ const carousel = { active: true };
   // rug bands on the other pages: a strip of blocks with the real velvet dots, drawn once
   const BANDS = [
     [{ w: .42, bg: "aub", rows: ["yel"] }, { w: .22, bg: "red", rows: ["mint"] }, { w: .36, bg: "slate", rows: ["pink"] }],
-    [{ w: .3, bg: "red", rows: ["pink"] }, { w: .45, bg: "aub", rows: ["yel"] }, { w: .25, bg: "slate", rows: ["mint"] }],
+    [{ w: .3, bg: "red", rows: ["yel"] }, { w: .45, bg: "aub", rows: ["yel"] }, { w: .25, bg: "slate", rows: ["mint"] }],
     [{ w: .55, bg: "slate", rows: ["mint"] }, { w: .45, bg: "aub", rows: ["pink"] }],
     [{ w: .35, bg: "red", rows: ["yel"] }, { w: .4, bg: "slate", rows: ["pink"] }, { w: .25, bg: "khaki", rows: ["mint"] }]
   ];
