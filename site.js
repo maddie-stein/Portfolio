@@ -2,7 +2,7 @@
 const P = window.PROJECTS || [];
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const img = (name, sm) => `img/${name}${sm ? "-sm" : ""}.jpg`;
+const img = (name, sm) => `img/${name}${sm ? "-sm" : ""}.webp`;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const HEX = { red: "#f20000", yellow: "#f6cf1f", blue: "#1336c2" };
 const pc = p => HEX[p.color] || "#0a0a0a";
@@ -330,7 +330,7 @@ const carousel = { active: true };
     { x: 0, y: .64, w: .46, h: .36, bg: "red", s: 24, rows: ["mint", "yel"] },
     { x: .46, y: .64, w: .54, h: .36, bg: "slate", s: 24, rows: ["mint", "pink", "mint", "yel"] }
   ];
-  // real dots cut from the rug photo: [colour, b(ig)/s(mall), x, y, size] in img/rug-dots.png
+  // real dots cut from the rug photo: [colour, b(ig)/s(mall), x, y, size] in img/rug-dots.webp
   const CUTS = [["mint","s",0,0,80],["mint","s",80,0,80],["mint","s",160,0,80],["mint","s",240,0,80],["mint","s",320,0,80],["mint","s",400,0,80],["mint","s",480,0,80],["mint","s",560,0,80],["mint","s",640,0,80],["mint","s",720,0,80],["mint","s",800,0,80],["mint","s",880,0,80],["mint","s",960,0,80],["mint","s",1040,0,80],["mint","s",1120,0,80],["mint","s",1200,0,80],["mint","b",1280,0,128],["mint","b",1408,0,128],["mint","b",0,128,128],["mint","b",128,128,128],["mint","b",256,128,128],["mint","b",384,128,128],["mint","b",512,128,128],["mint","b",640,128,128],["mint","b",768,128,128],["mint","b",896,128,128],["mint","b",1024,128,128],["mint","b",1152,128,128],["mint","b",1280,128,128],["mint","b",1408,128,128],["mint","b",0,256,128],["mint","b",128,256,128],["pink","s",256,256,80],["pink","s",336,256,80],["pink","s",416,256,80],["pink","s",496,256,80],["pink","s",576,256,80],["pink","s",656,256,80],["pink","s",736,256,80],["pink","s",816,256,80],["pink","s",896,256,80],["pink","s",976,256,80],["pink","s",1056,256,80],["pink","s",1136,256,80],["pink","s",1216,256,80],["pink","s",1296,256,80],["pink","s",1376,256,80],["pink","s",1456,256,80],["pink","b",0,384,128],["pink","b",128,384,128],["pink","b",256,384,128],["pink","b",384,384,128],["pink","b",512,384,128],["pink","b",640,384,128],["pink","b",768,384,128],["pink","b",896,384,128],["pink","b",1024,384,128],["pink","b",1152,384,128],["pink","b",1280,384,128],["pink","b",1408,384,128],["pink","b",0,512,128],["pink","b",128,512,128],["pink","b",256,512,128],["pink","b",384,512,128],["yel","b",512,512,128],["yel","b",640,512,128],["yel","b",768,512,128],["yel","b",896,512,128],["yel","b",1024,512,128],["yel","b",1152,512,128],["yel","b",1280,512,128],["yel","b",1408,512,128],["yel","b",0,640,128],["yel","b",128,640,128],["yel","b",256,640,128],["yel","b",384,640,128],["yel","b",512,640,128],["yel","b",640,640,128],["yel","b",768,640,128],["yel","b",896,640,128]];
   const atlas = new Image(); let atlasOK = false;
   atlas.onload = () => { atlasOK = true; awake = true; }; atlas.src = "img/rug-dots.webp";
@@ -340,11 +340,19 @@ const carousel = { active: true };
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   const mix = (c, k) => `rgb(${c.map(v => Math.max(0, Math.min(255, v + k)) | 0).join(",")})`;
   // velvet pile: speckle noise plus horizontal grain, clipped to whatever path is current
+  // velvet grain, made once: light and dark specks plus horizontal pile lines in a tile that repeats
+  const GRAIN = (() => {
+    const N = 256, c = document.createElement("canvas"); c.width = c.height = N;
+    const g = c.getContext("2d"), im = g.createImageData(N, N), v = new Float32Array(N * N);
+    for (let i = 0; i < v.length; i++) v[i] = (Math.random() + Math.random() + Math.random() - 1.5) * 1.6;
+    for (let k = 0; k < N * 3; k++) { const y = Math.random() * N | 0, x = Math.random() * N | 0, L = 20 + Math.random() * 140 | 0, a = (Math.random() - .5) * 1.4;
+      for (let i = 0; i < L; i++) v[y * N + (x + i) % N] += a; }
+    for (let i = 0; i < v.length; i++) { const t = v[i], o = i * 4, c = t > 0 ? 255 : 0; im.data[o] = im.data[o + 1] = im.data[o + 2] = c; im.data[o + 3] = Math.min(255, Math.abs(t) * 34); }
+    g.putImageData(im, 0, 0); return c;
+  })();
   function pile(g, x, y, w, h, base, amt) {
-    const c = rgb(base);
-    for (let i = 0; i < w * h / 9; i++) { g.fillStyle = mix(c, (rnd() - .5) * amt * 2); g.fillRect(x + rnd() * w, y + rnd() * h, 1.2, 1.2); }
-    for (let i = 0; i < h * 1.6; i++) { g.fillStyle = mix(c, (rnd() - .5) * amt * 1.6); g.globalAlpha = .4; g.fillRect(x + rnd() * w * .6, y + rnd() * h, w * (.3 + rnd() * .7), .8); }
-    g.globalAlpha = 1;
+    g.save(); g.globalAlpha = Math.min(1, amt / 22); g.fillStyle = g.createPattern(GRAIN, "repeat");
+    g.translate(x, y); g.fillRect(0, 0, w, h); g.restore();
   }
   // one fuzzy dot: wobbly edge, fibres sticking out, velvet sheen
   const sprites = {};
@@ -440,8 +448,9 @@ const carousel = { active: true };
   atlas.addEventListener("load", () => drawBands());
   addEventListener("hashchange", () => requestAnimationFrame(() => requestAnimationFrame(drawBands)));
   new ResizeObserver(() => drawBands()).observe(document.body);
-  const prevName = carousel.onName; carousel.onName = () => { prevName && prevName(); layout(); };
-  new ResizeObserver(layout).observe(cv); layout();
+  let lq = 0; const queueLayout = () => { if (!lq) lq = requestAnimationFrame(() => { lq = 0; layout(); }); };
+  const prevName = carousel.onName; carousel.onName = () => { prevName && prevName(); queueLayout(); };
+  new ResizeObserver(queueLayout).observe(cv); layout();
   carousel.wakeDots = () => { awake = true; };
   addEventListener("pointermove", e => {
     if (!carousel.active) return;
